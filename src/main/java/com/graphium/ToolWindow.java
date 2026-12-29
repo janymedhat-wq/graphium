@@ -29,7 +29,7 @@ public class ToolWindow extends JInternalFrame {
             case "Plot" -> plot(state);
             case "Solver" -> solver(state);
             case "Data" -> data(state); case "Note" -> note(state);
-            default -> calculator(state);
+            case "Equation" -> add(MathPanels.equation(state, fields)); default -> add(MathPanels.calculator(state, fields));
         }
         setSize(560, 380);
     }

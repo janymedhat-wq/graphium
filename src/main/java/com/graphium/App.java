@@ -42,7 +42,7 @@ public class App {
         item(tools, "New Plot", KeyEvent.VK_1, () -> add("Plot", Map.of()));
         item(tools, "New Calculator", KeyEvent.VK_2, () -> add("Calculator", Map.of()));
         item(tools, "New Solver", KeyEvent.VK_3, () -> add("Solver", Map.of()));
-        item(tools, "New Data Table", KeyEvent.VK_4, () -> add("Data", Map.of()));
+        item(tools, "New Data Table", KeyEvent.VK_4, () -> add("Data", Map.of())); item(tools, "New Equation Editor", KeyEvent.VK_6, () -> add("Equation", Map.of()));
         item(tools, "New Note", KeyEvent.VK_5, () -> add("Note", Map.of()));
         item(window, "Cascade", 0, this::cascade);
         item(window, "Tile", 0, this::tile);
