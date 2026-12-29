@@ -11,9 +11,9 @@ public class App {
     private final JFrame frame = new JFrame("Graphium - Engineering Workspace");
     private final JDesktopPane desktop = new JDesktopPane();
     private final JTextArea output = new JTextArea(5, 20);
-    private final DefaultListModel<String> explorer = new DefaultListModel<>();
     private File project;
     private Properties saved;
+    private int counter;
 
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> { theme(); new App().show(); });
@@ -36,13 +36,14 @@ public class App {
         desktop.setBackground(new Color(0x0d1017));
         JMenuBar bar = new JMenuBar();
         JMenu file = new JMenu("File"), tools = new JMenu("Tools"), window = new JMenu("Window");
-        item(file, "New Project", KeyEvent.VK_N, () -> { if (discardOk()) reset(); });
+        item(file, "New Project", KeyEvent.VK_N, this::newProject);
         item(file, "Open...", KeyEvent.VK_O, this::open);
         item(file, "Save", KeyEvent.VK_S, this::save);
         item(tools, "New Plot", KeyEvent.VK_1, () -> add("Plot", Map.of()));
         item(tools, "New Calculator", KeyEvent.VK_2, () -> add("Calculator", Map.of()));
         item(tools, "New Solver", KeyEvent.VK_3, () -> add("Solver", Map.of()));
         item(tools, "New Data Table", KeyEvent.VK_4, () -> add("Data", Map.of()));
+        item(tools, "New Note", KeyEvent.VK_5, () -> add("Note", Map.of()));
         item(window, "Cascade", 0, this::cascade);
         item(window, "Tile", 0, this::tile);
         item(window, "Close Active", KeyEvent.VK_W, () -> {
@@ -52,21 +53,25 @@ public class App {
         bar.add(file); bar.add(tools); bar.add(window);
         frame.setJMenuBar(bar);
 
-        JList<String> list = new JList<>(explorer);
-        list.addListSelectionListener(e -> {
-            int i = list.getSelectedIndex();
-            JInternalFrame[] all = desktop.getAllFrames();
-            for (JInternalFrame f : all) {
-                if (i >= 0 && f.getTitle().equals(explorer.get(i))) {
-                    try { f.setIcon(false); f.setSelected(true); } catch (Exception ignored) { }
-                    f.toFront();
-                }
-            }
-        });
-        JScrollPane side = new JScrollPane(list);
-        side.setPreferredSize(new Dimension(180, 0));
+        JToolBar toolbar = new JToolBar();
+        toolbar.setFloatable(false);
+        tool(toolbar, "New", this::newProject);
+        tool(toolbar, "Open", this::open);
+        tool(toolbar, "Save", this::save);
+        toolbar.addSeparator();
+        tool(toolbar, "Plot", () -> add("Plot", Map.of()));
+        tool(toolbar, "Solve", () -> add("Solver", Map.of()));
+        tool(toolbar, "Integrate", () -> add("Solver",
+            Map.of("method", "3", "f(x)", "x^2", "a / guess / x", "0", "b", "1")));
+        tool(toolbar, "Differentiate", () -> add("Solver",
+            Map.of("method", "4", "f(x)", "sin(x)", "a / guess / x", "1")));
+
+        JScrollPane side = new JScrollPane(new ProjectExplorer(desktop,
+            () -> project == null ? "Untitled.gxp" : project.getName()));
+        side.setPreferredSize(new Dimension(220, 0));
         side.setBorder(BorderFactory.createTitledBorder("Project Explorer"));
         output.setEditable(false);
+        frame.add(toolbar, BorderLayout.NORTH);
         frame.add(side, BorderLayout.WEST);
         frame.add(desktop);
         frame.add(new JScrollPane(output), BorderLayout.SOUTH);
@@ -77,16 +82,11 @@ public class App {
             public void windowClosing(WindowEvent e) { if (discardOk()) System.exit(0); }
         });
         frame.setVisible(true);
-        add("Plot", Map.of());
-        add("Calculator", Map.of());
-        add("Solver", Map.of());
-        add("Data", Map.of());
+        for (String type : new String[]{"Plot", "Calculator", "Solver", "Data"}) add(type, Map.of());
         tile();
         saved = snapshot();
         log("Ready");
     }
-
-    private int counter;
 
     private void log(String s) { output.append(s + "\n"); }
 
@@ -97,14 +97,15 @@ public class App {
         menu.add(m);
     }
 
+    private void tool(JToolBar toolbar, String text, Runnable action) {
+        JButton b = new JButton(text);
+        b.addActionListener(e -> action.run());
+        toolbar.add(b);
+    }
+
     private ToolWindow add(String type, Map<String, String> state) {
         ToolWindow w = new ToolWindow(type, this::log, state);
-        String title = type + " " + (++counter);
-        w.setTitle(title);
-        w.addInternalFrameListener(new javax.swing.event.InternalFrameAdapter() {
-            public void internalFrameClosed(javax.swing.event.InternalFrameEvent e) { explorer.removeElement(title); }
-        });
-        explorer.addElement(title);
+        w.setTitle(type + " " + (++counter));
         w.setLocation(counter % 8 * 28, counter % 8 * 28);
         desktop.add(w);
         w.setVisible(true);
@@ -114,16 +115,16 @@ public class App {
 
     private void cascade() {
         int i = 0;
-        for (JInternalFrame f : desktop.getAllFrames()) {
-            restore(f);
-            f.setBounds(i * 30, i * 30, 560, 380);
-            f.toFront();
+        for (ToolWindow w : ProjectExplorer.windows(desktop)) {
+            restore(w);
+            w.setBounds(i * 30, i * 30, 560, 380);
+            w.toFront();
             i++;
         }
     }
 
     private void tile() {
-        JInternalFrame[] all = desktop.getAllFrames();
+        ToolWindow[] all = ProjectExplorer.windows(desktop);
         if (all.length == 0) return;
         int cols = (int) Math.ceil(Math.sqrt(all.length)), rows = (all.length + cols - 1) / cols;
         int w = desktop.getWidth() / cols, h = desktop.getHeight() / rows;
@@ -141,8 +142,7 @@ public class App {
         Properties p = new Properties();
         p.setProperty("version", "1");
         int n = 0;
-        for (JInternalFrame j : desktop.getAllFrames()) {
-            ToolWindow w = (ToolWindow) j;
+        for (ToolWindow w : ProjectExplorer.windows(desktop)) {
             String k = "w" + n++ + ".";
             Rectangle r = w.getNormalBounds();
             p.setProperty(k + "type", w.type);
@@ -158,9 +158,13 @@ public class App {
             "Unsaved changes", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION;
     }
 
+    private void newProject() {
+        if (discardOk()) reset();
+    }
+
     private void reset() {
         for (JInternalFrame f : desktop.getAllFrames()) f.dispose();
-        explorer.clear();
+        counter = 0;
         project = null;
         saved = snapshot();
     }
@@ -195,7 +199,8 @@ public class App {
             p.load(in);
             if (!"1".equals(p.getProperty("version"))) throw new IOException("Unsupported project file");
             reset();
-            for (int i = Integer.parseInt(p.getProperty("count")) - 1; i >= 0; i--) {
+            int count = Integer.parseInt(p.getProperty("count"));
+            for (int i = 0; i < count; i++) {
                 String k = "w" + i + ".";
                 Map<String, String> state = new HashMap<>();
                 for (String key : p.stringPropertyNames())

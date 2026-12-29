@@ -14,7 +14,7 @@ import javax.swing.table.DefaultTableModel;
 /** One internal window: Plot, Solver, Calculator or Data. */
 public class ToolWindow extends JInternalFrame {
     final String type;
-    final Map<String, JTextField> fields = new LinkedHashMap<>();
+    final Map<String, javax.swing.text.JTextComponent> fields = new LinkedHashMap<>();
     private final Consumer<String> log;
     private final JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
 
@@ -28,7 +28,7 @@ public class ToolWindow extends JInternalFrame {
         switch (type) {
             case "Plot" -> plot(state);
             case "Solver" -> solver(state);
-            case "Data" -> data(state);
+            case "Data" -> data(state); case "Note" -> note(state);
             default -> calculator(state);
         }
         setSize(560, 380);
@@ -78,7 +78,7 @@ public class ToolWindow extends JInternalFrame {
         top.setLayout(new GridLayout(0, 2, 6, 4));
         JComboBox<String> method = new JComboBox<>(new String[]{"Newton-Raphson", "Bisection", "Trapezoidal", "Simpson", "Derivative"});
         top.add(new JLabel("Method"));
-        top.add(method);
+        top.add(method); JTextField mi = new JTextField(state.getOrDefault("method", "0")); fields.put("method", mi); method.setSelectedIndex(Integer.parseInt(mi.getText())); method.addActionListener(ev -> mi.setText(String.valueOf(method.getSelectedIndex())));
         JTextField f = field("f(x)", "x^3-x-1", 14, state);
         JTextField a = field("a / guess / x", "1", 8, state);
         JTextField b = field("b", "2", 8, state);
@@ -118,7 +118,7 @@ public class ToolWindow extends JInternalFrame {
         add(keys);
     }
 
-    private void data(Map<String, String> state) {
+    private void note(Map<String, String> state) { JTextArea t = new JTextArea(state.getOrDefault("text", "")); t.setLineWrap(true); fields.put("text", t); add(new JScrollPane(t)); } private void data(Map<String, String> state) {
         DefaultTableModel model = new DefaultTableModel();
         JTextField path = field("CSV", "", 18, state);
         path.setEditable(false);
